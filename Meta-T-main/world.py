@@ -271,7 +271,6 @@ class World( object ):
         self.initialize_board()
         
         # counting elapsed time (in seconds) for modified levelups
-        self.last_levelup_time = self.game_start_time
         self.levelup_timer = 0
         self.final_pause_timer = 0
         self.fall_disable_timer = 0
@@ -2166,12 +2165,14 @@ class World( object ):
                 if event.key == pygame.K_SPACE:
                     self.state += 1
                     self.time_limit_start = get_time()
+                    self.last_levelup_time = get_time()
 
             #joystick controls
             elif event.type == pygame.JOYBUTTONDOWN:
                 if event.button == self.JOY_START :
                     self.state += 1
                     self.time_limit_start = get_time()
+                    self.last_levelup_time = get_time()
 
         #After-Action Review controls
         elif self.state == self.STATE_AAR:
