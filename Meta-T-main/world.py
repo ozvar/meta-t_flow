@@ -1,6 +1,6 @@
 from twisted.internet import reactor
 from twisted.internet.task import LoopingCall
-#from ctypes import windll
+from ctypes import windll
 
 import os
 import sys
@@ -22,10 +22,10 @@ import numpy as np
 from pygame import midi
 #import midis2events
 
-#pport = windll.inpoutx64    #initiating the pport dll file
-#pportaddress = 0xEFF8      #set port address
+pport = windll.inpoutx64    #initiating the pport dll file
+pportaddress = 0xEFF8      #set port address
 
-#pport.Out32(pportaddress, 0)  #sample trigger
+pport.Out32(pportaddress, 0)  #sample trigger
 
 from zoid import Zoid
 #from boardstats import TetrisBoardStats
@@ -61,7 +61,7 @@ if platform.system() == 'Windows':
     sep = "/"
     
 
-scannermode = 0
+scannermode = 1
 # initialise parallel port and set all pins low
 if scannermode == 1:
     #logFile.write('Experiment run in the scanner\n\n')
@@ -271,6 +271,7 @@ class World( object ):
         self.initialize_board()
         
         # counting elapsed time (in seconds) for modified levelups
+        self.last_levelup_time = self.game_start_time
         self.levelup_timer = 0
         self.final_pause_timer = 0
         self.fall_disable_timer = 0
@@ -551,7 +552,7 @@ class World( object ):
         # Music
         #pygame.mixer.music.load( "media" + sep + "title.wav" )
         pygame.mixer.set_num_channels( 24 )
-        pygame.mixer.music.set_volume( self.music_vol )
+        pygame.mixer.music.set_volume( self.music_vol)
         # pygame.mixer.music.play( -1 )
 
         # Sound effects
@@ -569,7 +570,7 @@ class World( object ):
         self.sounds['solved1'] = pygame.mixer.Sound( "media" + sep + "solved_blip.wav" )
         self.sounds['get_ready'] = pygame.mixer.Sound( "media" + sep + "clear4.wav" )
         for s in self.sounds:
-            self.sounds[s].set_volume( self.sfx_vol )
+            self.sounds[s].set_volume( self.sfx_vol)
         self.soundrand = random.Random()
         self.soundrand.seed(get_time())
 
@@ -1777,7 +1778,7 @@ class World( object ):
             self.draw_text( str( self.level ), self.scores_font, ( 210, 210, 210 ), self.level_left, self.worldsurf, "midright" )
 
         self.draw_borders()
-        self.draw_text( "PAUSED", self.pause_font, ( 210, 210, 210 ), self.worldsurf_rect.center, self.worldsurf )
+        self.draw_text( "STOP. HOLD STILL. CLOSE EYES.", self.pause_font, ( 210, 210, 210 ), self.worldsurf_rect.center, self.worldsurf ) #OD
 
     #draw the underlying game board the current zoid interacts with
     def draw_board( self, alpha = 255):
@@ -2106,7 +2107,12 @@ class World( object ):
     def adjust_input_delay( self ):
         # adds a small random perturbation to the input delay if delay randomization is enabled
         # delay_factor = self.input_delay * self.delay_randomization
-        randomized_delay = random.uniform(0, self.input_delay)
+        #randomized_delay = random.uniform(0, self.input_delay)
+        randomized_delay = random.gauss(self.input_delay,132) #PH delay now from normal dist
+        if randomized_delay<1:
+            randomized_delay = 1
+        if randomized_delay>self.input_delay*2:
+            randomized_delay = self.input_delay*2
         # convert input delay to seconds before return
         return randomized_delay / 1000
 
@@ -2165,14 +2171,12 @@ class World( object ):
                 if event.key == pygame.K_SPACE:
                     self.state += 1
                     self.time_limit_start = get_time()
-                    self.last_levelup_time = get_time()
 
             #joystick controls
             elif event.type == pygame.JOYBUTTONDOWN:
                 if event.button == self.JOY_START :
                     self.state += 1
                     self.time_limit_start = get_time()
-                    self.last_levelup_time = get_time()
 
         #After-Action Review controls
         elif self.state == self.STATE_AAR:
@@ -2451,27 +2455,33 @@ class World( object ):
                     print("MKey Down")
                     if event.data1 == 72:
                         self.tEvent = 'KeyPressLeft'
-                        self.input_trans_left()
+                        #self.input_trans_left()
+                        self.delayed_action(self.input_trans_left) #PH
                         self.das_held = -1
                     elif event.data1 == 76:
                         self.tEvent = 'KeyPressRight'
-                        self.input_trans_right()
+                        #self.input_trans_right()
+                        self.delayed_action(self.input_trans_right) #PH
                         self.das_held = 1
                     elif event.data1 == 74:
                         
                         if self.inverted:
                             self.tEvent = 'KeyPressClockwise'
-                            self.input_rotate_single()
+                            #self.input_rotate_single()
+                            self.delayed_action(self.input_rotate_single) #PH
                         else:
                             self.tEvent = 'KeyPressDown'
                             self.input_start_drop()
+                            #self.delayed_action(self.input_start_drop) #PH
                     elif event.data1 == 48:
                         if self.inverted:
                             self.tEvent = 'KeyPressDown'
                             self.input_start_drop()
+                            #self.delayed_action(self.input_start_drop) #PH
                         else:
                             self.tEvent = 'KeyPressClockwise'
-                            self.input_rotate_single()
+                            #self.input_rotate_single()
+                            self.delayed_action(self.input_rotate_single) #PH
                 elif event.status == 128:
                     print("MKey Up")
                     if event.data1 == 72:
